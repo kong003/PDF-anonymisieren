@@ -90,10 +90,22 @@ async function show(pg) {
   catch (e) { if (e.name !== 'RenderingCancelledException' && g === generation) status('Seite konnte nicht vollständig dargestellt werden: ' + e.message, true); }
 }
 
+// Freihand mit eckiger Spitze: Quadrat, lückenlos von Punkt zu Punkt gezogen.
+function paintSquare(ctx, m) {
+  const h = m.width / 2;
+  for (let i = 1; i < m.pts.length; i++) {
+    let a = m.pts[i - 1], b = m.pts[i]; if (b[0] < a[0]) [a, b] = [b, a];
+    const s = b[1] >= a[1] ? h : -h;
+    ctx.beginPath();
+    [[a[0] - h, a[1] - s], [a[0] + h, a[1] - s], [b[0] + h, b[1] - s], [b[0] + h, b[1] + s], [b[0] - h, b[1] + s], [a[0] - h, a[1] + s]].forEach((p, k) => k ? ctx.lineTo(...p) : ctx.moveTo(...p));
+    ctx.fill();
+  }
+}
 function paint(ctx, m) {
   ctx.fillStyle = ctx.strokeStyle = '#000';
   if (m.type === 'rect') { ctx.fillRect(m.x, m.y, m.w, m.h); return; }
-  ctx.lineWidth = m.width; ctx.lineJoin = 'round'; ctx.lineCap = m.straight ? 'butt' : 'round';
+  if (!m.straight) { paintSquare(ctx, m); return; }
+  ctx.lineWidth = m.width; ctx.lineCap = 'butt';
   ctx.beginPath(); m.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
 }
 function draw(pg, extra, cursor) {
@@ -103,7 +115,10 @@ function draw(pg, extra, cursor) {
   pg.marks.forEach(m => paint(c, m)); if (extra) paint(c, extra);
   if (cursor && tool === 'pen') {   // Vorschau der Strichhöhe am Zeiger
     const w = +$('width').value; c.lineWidth = 1 / zoom; c.strokeStyle = '#d00';
-    c.beginPath(); c.arc(cursor[0], cursor[1], w / 2, 0, 7); c.stroke();
+    c.beginPath();
+    if (+$('snap').value) { c.moveTo(cursor[0], cursor[1] - w / 2); c.lineTo(cursor[0], cursor[1] + w / 2); }   // Strich beginnt genau hier
+    else c.rect(cursor[0] - w / 2, cursor[1] - w / 2, w, w);
+    c.stroke();
   }
 }
 

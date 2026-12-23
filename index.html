@@ -67,7 +67,7 @@ dialog .g{justify-content:flex-end;margin-top:16px;gap:8px}
  <div class="top"><h2 id="count">Markierungen</h2><button id="clear" disabled>Alle entfernen</button></div>
  <ul id="list"></ul></aside>
 <main id="main"><div id="drop"><h1>PDF hierher ziehen</h1><p>Die Datei bleibt auf deinem Gerät und wird nirgends hochgeladen.</p><button id="open2" class="pri">PDF auswählen</button></div><div id="pages"></div></main></div>
-<div id="status" role="status">Version 1.1.0</div>
+<div id="status" role="status">Version 1.1.1</div>
 <dialog id="dlg"><form method="dialog"><h2>Geschwärzte PDF speichern</h2>
  <label>Auflösung <select id="dpi"><option value="150">150 dpi (kleine Datei)</option><option value="200" selected>200 dpi</option><option value="300">300 dpi (Druck)</option></select></label>
  <label><input type="checkbox" id="keep"><span>Text auf Seiten ohne Schwärzung erhalten<small>Ohne Haken wird jede Seite zum Bild. Das ist am sichersten. Mit Haken bleiben unberührte Seiten durchsuchbar, sie können aber versteckte Daten aus dem Original mitnehmen.</small></span></label>
@@ -226,10 +226,22 @@ async function show(pg) {
   catch (e) { if (e.name !== 'RenderingCancelledException' && g === generation) status('Seite konnte nicht vollständig dargestellt werden: ' + e.message, true); }
 }
 
+// Freihand mit eckiger Spitze: Quadrat, lückenlos von Punkt zu Punkt gezogen.
+function paintSquare(ctx, m) {
+  const h = m.width / 2;
+  for (let i = 1; i < m.pts.length; i++) {
+    let a = m.pts[i - 1], b = m.pts[i]; if (b[0] < a[0]) [a, b] = [b, a];
+    const s = b[1] >= a[1] ? h : -h;
+    ctx.beginPath();
+    [[a[0] - h, a[1] - s], [a[0] + h, a[1] - s], [b[0] + h, b[1] - s], [b[0] + h, b[1] + s], [b[0] - h, b[1] + s], [a[0] - h, a[1] + s]].forEach((p, k) => k ? ctx.lineTo(...p) : ctx.moveTo(...p));
+    ctx.fill();
+  }
+}
 function paint(ctx, m) {
   ctx.fillStyle = ctx.strokeStyle = '#000';
   if (m.type === 'rect') { ctx.fillRect(m.x, m.y, m.w, m.h); return; }
-  ctx.lineWidth = m.width; ctx.lineJoin = 'round'; ctx.lineCap = m.straight ? 'butt' : 'round';
+  if (!m.straight) { paintSquare(ctx, m); return; }
+  ctx.lineWidth = m.width; ctx.lineCap = 'butt';
   ctx.beginPath(); m.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
 }
 function draw(pg, extra, cursor) {
@@ -239,7 +251,10 @@ function draw(pg, extra, cursor) {
   pg.marks.forEach(m => paint(c, m)); if (extra) paint(c, extra);
   if (cursor && tool === 'pen') {   // Vorschau der Strichhöhe am Zeiger
     const w = +$('width').value; c.lineWidth = 1 / zoom; c.strokeStyle = '#d00';
-    c.beginPath(); c.arc(cursor[0], cursor[1], w / 2, 0, 7); c.stroke();
+    c.beginPath();
+    if (+$('snap').value) { c.moveTo(cursor[0], cursor[1] - w / 2); c.lineTo(cursor[0], cursor[1] + w / 2); }   // Strich beginnt genau hier
+    else c.rect(cursor[0] - w / 2, cursor[1] - w / 2, w, w);
+    c.stroke();
   }
 }
 

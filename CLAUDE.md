@@ -17,6 +17,7 @@ Offline-Tool zum Schwärzen von PDFs. Auslöser: PDF24 bietet für den Bleistift
 - Schriften und CMaps sind eingebettet. Fehlende Schriften würden sonst im gespeicherten Bild fehlen.
 - Die CSP sperrt Netzwerkzugriffe. Keine CDN-Links einbauen.
 - Markierungen liegen in PDF-Punkten der gedrehten Seitenansicht (Skalierung 1), unabhängig vom Zoom.
+- Der Bleistift ist auf Wunsch des Nutzers nirgends abgerundet: eingerastete Striche mit `lineCap = 'butt'`, Freihand mit quadratischer Spitze (`paintSquare`). Keine runden Enden einführen.
 - Touch scrollt, gezeichnet wird mit Maus oder Stift.
 
 - Funktionsumfang außer dem Einrasten orientiert sich auf Wunsch des Nutzers an „PDF schwärzen“ von PDF24 (seit 1.1.0: Suche mit „Alle Treffer schwärzen“, Markierungsliste, Vollbild).

@@ -46,6 +46,11 @@ with sync_playwright() as pw:
     pg.select_option('#snap', '180'); drag(0, (300, 300), (350, 400)); m = last(); assert m['pts'][0][1] == m['pts'][1][1], m
     pg.select_option('#snap', '45'); drag(0, (300, 300), (390, 400)); m = last(); (x, y), (X, Y) = m['pts']; assert abs((X-x)-(Y-y)) < 1e-6, m
     pg.select_option('#snap', '90'); drag(0, (300, 420), (390, 440), True); assert not last()['straight'] and len(last()['pts']) > 2
+    # Freihand ist eckig: Ecken der Spitze am Anfang und Ende sind schwarz, knapp außerhalb nicht
+    assert pg.evaluate('''()=>{const m=pages[0].marks.at(-1),c=pages[0].ink.getContext('2d'),k=pages[0].k,a=m.pts[0],b=m.pts.at(-1),h=m.width/2;
+      const A=(x,y)=>c.getImageData(Math.round(x*k),Math.round(y*k),1,1).data[3];
+      return [A(a[0]-h+1,a[1]-h+1),A(a[0]-h+1,a[1]+h-1),A(b[0]+h-1,b[1]+h-1),A(b[0]+h-1,b[1]-h+1),A(a[0]-h-2,a[1])]}''') == [255, 255, 255, 255, 0]
+    pg.screenshot(path=str(O/'pen.png'))
     pg.click('[data-tool=rect]'); drag(0, (400, 350), (450, 400)); assert last()['type'] == 'rect'
     n = lambda: pg.evaluate('pages[0].marks.length'); assert n() == 6
     pg.click('[data-tool=erase]'); drag(0, (420, 370), (420, 370)); assert n() == 5
