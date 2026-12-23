@@ -15,6 +15,7 @@ Schwärzt PDFs im Browser, offline und ohne Installation. Der Bleistift kann in 
 | Kurz zwischen Einrasten und Freihand wechseln | `Umschalt` halten |
 | Alle Treffer eines Wortes schwärzen | Suche in der Seitenleiste, `Strg+F` |
 | Markierungen prüfen | Liste in der Seitenleiste: anklicken springt hin, × entfernt, „Alle entfernen“ |
+| Speichern | `Strg+S`, dann „Speichern unter …“ (Ordner und Name wählen) oder „In Downloads speichern“ |
 | Vollbild | Schaltfläche oben |
 | Rückgängig / Wiederholen | `Strg+Z` / `Strg+Y` |
 | Zoom | `Strg` + Mausrad |
@@ -27,6 +28,8 @@ Schwärzt PDFs im Browser, offline und ohne Installation. Der Bleistift kann in 
 - Die Datei verlässt den Rechner nicht: Eine Content Security Policy sperrt Netzwerkzugriffe.
 
 Die Suche findet nur echten Text. Seiten ohne Textebene (Scans) meldet sie, sie müssen von Hand geschwärzt werden. Trennungen am Zeilenende erkennt sie.
+
+Den Dialog „Speichern unter“ gibt es in Chrome und Edge. Andere Browser speichern unter dem gewählten Namen über ihren normalen Download.
 
 Vor der Weitergabe das Ergebnis selbst durchsehen. Das Tool erkennt nicht, ob eine Stelle vergessen wurde. Auch der Dateiname kann Namen verraten.
 

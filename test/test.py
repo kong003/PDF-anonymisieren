@@ -60,8 +60,18 @@ with sync_playwright() as pw:
     pg.evaluate('main.scrollTop=0'); pg.wait_for_timeout(600); pg.screenshot(path=str(O/'ui.png'))
     def save(name, keep):
         pg.click('#save'); pg.set_checked('#keep', keep)
-        with pg.expect_download() as d: pg.click('#dlg button[value=ok]')
+        with pg.expect_download() as d: pg.click('#dl')
         d.value.save_as(O/name); ready('!busy'); return O/name
+    assert pg.evaluate('canPick && isSecureContext')      # echter Dialog steht auch unter file:// bereit
+    pg.evaluate('''()=>{window.saved=null;window.asked=null;window.showSaveFilePicker=async o=>{
+      if(!navigator.userActivation.isActive)throw Error('kein Klick'); asked=o.suggestedName; if(window.deny)throw new DOMException('x','AbortError');
+      return {name:'Ziel.pdf',createWritable:async()=>({write:async d=>{saved=d},close:async()=>{}})}}}''')
+    pg.keyboard.press('Control+s'); pg.fill('#name', 'Akte: 1/2'); pg.screenshot(path=str(O/'dlg.png')); pg.press('#name', 'Enter'); pg.wait_for_timeout(200); ready('!busy')
+    assert pg.evaluate('asked') == 'Akte_ 1_2.pdf' and 'Ziel.pdf' in pg.inner_text('#status'), pg.inner_text('#status')
+    (O/'as.pdf').write_bytes(bytes(pg.evaluate('Array.from(saved)'))); assert text(O/'as.pdf').strip() == '' and len(PdfReader(O/'as.pdf').pages) == 3
+    pg.evaluate('()=>{saved=null;deny=true;dirty=true}'); pg.click('#save'); pg.click('#as'); pg.wait_for_timeout(200); ready('!busy')
+    assert pg.evaluate('saved===null&&dirty') and 'abgebrochen' in pg.inner_text('#status')
+    pg.click('#save'); pg.click('#cancel'); assert not pg.evaluate('busy')
     p = save('all.pdf', False); assert text(p).strip() == '' and len(PdfReader(p).pages) == 3; assert b'METAGEHEIM' not in raw(p)
     p = save('keep.pdf', True); t = text(p); assert 'GEHEIMNAME' not in t and 'Seite zwei' in t and 'GEHEIM3' in t, t
     r = raw(p); assert b'GEHEIMNAME' not in r and b'Sichtbarer' not in r and b'METAGEHEIM' not in r

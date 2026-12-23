@@ -44,7 +44,7 @@ async function openFile(f) {
       list.push({p, w: v.width, h: v.height, marks: []});
     }
     if (port) port.close();
-    port = loaded; doc = loaded.doc; bytes = data; pages = list; fileName = f.name;
+    port = loaded; doc = loaded.doc; bytes = data; pages = list; fileName = f.name; $('name').value = f.name.replace(/\.pdf$/i, '') + '_geschwaerzt.pdf';
     done = []; undone = []; dirty = false;
     zoom = Math.min(1.5, Math.max(.4, (main.clientWidth - 40) / pages[0].w));
     $('drop').hidden = true; layout(true); renderList();
@@ -311,17 +311,40 @@ async function build(dpi, keep) {
   } finally { chk.close(); }
   return {res, note, raster: raster.length};
 }
-async function save() {
+const canPick = 'showSaveFilePicker' in window;    // Chrome, Edge. Sonst bleibt der normale Download.
+function cleanName(n) {
+  n = n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\.pdf$/i, '').replace(/[. ]+$/, '').trim();
+  return (n || 'geschwaerzt') + '.pdf';
+}
+async function save(as) {
   if (busy || !doc) return;
+  const name = cleanName($('name').value);
+  let handle = null;
   busy = true; refresh();
   try {
+    if (as && canPick) {   // muss vor dem Erzeugen kommen, der Browser verlangt einen frischen Klick
+      handle = await showSaveFilePicker({suggestedName: name, types: [{description: 'PDF-Datei', accept: {'application/pdf': ['.pdf']}}]});
+    }
     const {res, note, raster} = await build(+$('dpi').value, $('keep').checked);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([res], {type: 'application/pdf'}));
-    a.download = fileName.replace(/\.pdf$/i, '') + '_geschwaerzt.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    if (handle) { const w = await handle.createWritable(); await w.write(res); await w.close(); }
+    else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([res], {type: 'application/pdf'}));
+      a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
     dirty = false;
-    status(`Gespeichert als ${a.download}. ${raster} ${raster === 1 ? 'Seite ist' : 'Seiten sind'} jetzt Bild ohne Textebene (geprüft).${note}`);
-  } catch (e) { status('Nicht gespeichert: ' + e.message, true); }
+    status(`Gespeichert als ${handle ? handle.name : name}. ${raster} ${raster === 1 ? 'Seite ist' : 'Seiten sind'} jetzt Bild ohne Textebene (geprüft).${note}`);
+  } catch (e) {
+    if (e.name === 'AbortError' && !handle) status('Speichern abgebrochen.');
+    else {
+      status('Nicht gespeichert: ' + e.message, true);
+      try { if (handle && !(await handle.getFile()).size) await handle.remove?.(); } catch {}   // leere Datei des Dialogs aufräumen
+    }
+  }
   busy = false; refresh();
+}
+function openSave() {
+  if ($('save').disabled || $('dlg').open) return;
+  $('dlg').returnValue = ''; $('dlg').showModal(); $('name').select();
 }
 
 /* ---------- Bedienung ---------- */
@@ -343,8 +366,11 @@ $('clear').onclick = () => remove(pages.flatMap(pg => pg.marks.map(m => [pg, m])
 $('side').onclick = () => { const h = $('aside').hidden = !$('aside').hidden; $('side').setAttribute('aria-pressed', !h); };
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 document.addEventListener('fullscreenchange', () => $('full').setAttribute('aria-pressed', !!document.fullscreenElement));
-$('save').onclick = () => { $('dlg').returnValue = ''; $('dlg').showModal(); };
-$('dlg').onclose = () => { if ($('dlg').returnValue === 'ok') save(); };
+$('save').onclick = openSave;
+$('cancel').onclick = () => $('dlg').close('');
+$('name').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('as').click(); } };
+$('dlg').onclose = () => { const v = $('dlg').returnValue; if (v === 'as' || v === 'download') save(v === 'as'); };
+if (!canPick) { $('dl').hidden = true; $('as').textContent = 'Speichern'; }   // ohne Dialog-API gäbe es zweimal denselben Weg
 main.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, {passive: false});
 addEventListener('dragover', e => { e.preventDefault(); main.classList.add('over'); });
 addEventListener('dragleave', () => main.classList.remove('over'));
@@ -353,6 +379,7 @@ addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 addEventListener('keydown', e => {
   if ($('dlg').open || e.target.tagName === 'SELECT') return;
   const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); openSave(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'f') { e.preventDefault(); if ($('aside').hidden) $('side').click(); $('q').select(); return; }
   if (e.target.type === 'text') return;
   if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (k === 'y') { e.preventDefault(); redo(); } return; }
