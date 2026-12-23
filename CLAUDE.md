@@ -19,7 +19,7 @@ Offline-Tool zum Schwärzen von PDFs. Auslöser: PDF24 bietet für den Bleistift
 - Markierungen liegen in PDF-Punkten der gedrehten Seitenansicht (Skalierung 1), unabhängig vom Zoom.
 - Der Bleistift ist auf Wunsch des Nutzers nirgends abgerundet: eingerastete Striche mit `lineCap = 'butt'`, Freihand mit quadratischer Spitze (`paintSquare`). Keine runden Enden einführen.
 - Keine Strichvorschau am Mauszeiger, nur das Fadenkreuz (auf Wunsch des Nutzers in 1.2.2 ersatzlos entfernt).
-- Eigenes Fadenkreuz als SVG-Cursor (schwarz, weißer Rand): Das Systemfadenkreuz von Windows invertiert seine Farbe über Text, das stört den Nutzer. Nicht auf `cursor: crosshair` zurückstellen.
+- Eigenes Fadenkreuz als SVG-Cursor (rein schwarz, weißer Rand auf Wunsch in 1.2.4 entfernt): Das Systemfadenkreuz von Windows invertiert seine Farbe über Text, das stört den Nutzer. Nicht auf `cursor: crosshair` zurückstellen.
 - Touch scrollt, gezeichnet wird mit Maus oder Stift.
 
 - Funktionsumfang außer dem Einrasten orientiert sich auf Wunsch des Nutzers an „PDF schwärzen“ von PDF24 (seit 1.1.0: Suche mit „Alle Treffer schwärzen“, Markierungsliste, Vollbild).
