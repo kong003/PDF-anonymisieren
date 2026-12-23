@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     pg.evaluate('()=>{saved=null;deny=true;dirty=true}'); pg.click('#save'); pg.click('#as'); pg.wait_for_timeout(200); ready('!busy')
     assert pg.evaluate('saved===null&&dirty') and 'abgebrochen' in pg.inner_text('#status')
     pg.click('#save'); pg.click('#cancel'); assert not pg.evaluate('busy')
-    p = save('all.pdf', False); assert text(p).strip() == '' and len(PdfReader(p).pages) == 3; assert b'METAGEHEIM' not in raw(p)
+    p = save('all.pdf', False); assert PdfReader(p).pages[0].images[0].image.width == round(595*300/72 + .5); assert text(p).strip() == '' and len(PdfReader(p).pages) == 3; assert b'METAGEHEIM' not in raw(p)
     p = save('keep.pdf', True); t = text(p); assert 'GEHEIMNAME' not in t and 'Seite zwei' in t and 'GEHEIM3' in t, t
     r = raw(p); assert b'GEHEIMNAME' not in r and b'Sichtbarer' not in r and b'METAGEHEIM' not in r
     assert b'Seite zwei' in r   # Gegenprobe: raw() sieht Inhalte wirklich

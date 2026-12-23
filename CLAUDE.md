@@ -23,6 +23,7 @@ Offline-Tool zum Schwärzen von PDFs. Auslöser: PDF24 bietet für den Bleistift
 - Funktionsumfang außer dem Einrasten orientiert sich auf Wunsch des Nutzers an „PDF schwärzen“ von PDF24 (seit 1.1.0: Suche mit „Alle Treffer schwärzen“, Markierungsliste, Vollbild).
 - Suche: Trefferbreiten stammen aus den Zeichenbreiten der eingebetteten Schrift (`fontExtraProperties`), sonst Schätzung per `measureText`. Seiten ohne Text werden ausdrücklich gemeldet, damit Scans nicht als durchsucht gelten.
 - Suchtreffer werden als ein gemeinsamer Verlaufsschritt eingefügt.
+- Anzeige: Seiten werden in ganzen Gerätepixeln angelegt und unter 2× Pixeldichte doppelt so fein gerendert (Nutzer meldete unscharfe Darstellung). Obergrenze 32 MP je Seite. Speichern standardmäßig mit 300 dpi.
 - „Speichern unter“ (seit 1.2.0) nutzt `showSaveFilePicker`. Der Dialog muss **vor** `build()` öffnen, sonst fehlt die Nutzeraktivierung. Browser ohne diese API nutzen den Download, dort ist nur eine Schaltfläche sichtbar.
 
 ## Bekannte Grenzen

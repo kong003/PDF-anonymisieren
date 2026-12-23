@@ -60,14 +60,17 @@ const seen = new IntersectionObserver(es => es.forEach(e => {
   pg.visible = e.isIntersecting; e.isIntersecting ? show(pg) : hide(pg);
 }), {root: main, rootMargin: '600px'});
 
+let dpr = devicePixelRatio || 1;
 function layout(fresh) {
+  dpr = devicePixelRatio || 1;
   generation++;
   const rel = main.scrollHeight ? main.scrollTop / main.scrollHeight : 0;
   seen.disconnect(); pagesEl.textContent = '';
   pages.forEach((pg, i) => {
     hide(pg);
     pg.el = document.createElement('div'); pg.el.className = 'page'; pg.el.dataset.i = i;
-    pg.el.style.width = pg.w * zoom + 'px'; pg.el.style.height = pg.h * zoom + 'px';
+    // auf ganze Gerätepixel runden, sonst skaliert der Browser das Bild unscharf nach
+    pg.el.style.width = Math.round(pg.w * zoom * dpr) / dpr + 'px'; pg.el.style.height = Math.round(pg.h * zoom * dpr) / dpr + 'px';
     pagesEl.append(pg.el); seen.observe(pg.el);
   });
   main.scrollTop = fresh ? 0 : rel * main.scrollHeight;
@@ -80,12 +83,14 @@ function hide(pg) {
 }
 async function show(pg) {
   if (pg.ink) return;
-  const r = Math.min(devicePixelRatio || 1, 2), g = generation;
+  const g = generation, W = Math.round(pg.w * zoom * dpr), H = Math.round(pg.h * zoom * dpr);
+  // Unter 2 Gerätepixeln pro CSS-Pixel doppelt so fein rendern: glättet Schrift auf normalen Monitoren sichtbar besser.
+  const fine = Math.min(dpr < 2 ? 2 : 1, Math.sqrt(3.2e7 / (W * H))), inkFine = Math.min(1, fine);
   const base = document.createElement('canvas'), ink = document.createElement('canvas');
-  base.width = ink.width = Math.round(pg.w * zoom * r); base.height = ink.height = Math.round(pg.h * zoom * r);
-  ink.className = 'ink'; pg.ink = ink; pg.k = zoom * r; pg.el.append(base, ink);
+  base.width = Math.round(W * fine); base.height = Math.round(H * fine); ink.width = Math.round(W * inkFine); ink.height = Math.round(H * inkFine);
+  ink.className = 'ink'; pg.ink = ink; pg.k = ink.width / pg.w; pg.el.append(base, ink);
   bindInk(pg, ink); draw(pg);
-  const task = pg.task = pg.p.render({canvasContext: base.getContext('2d'), viewport: pg.p.getViewport({scale: pg.k})});
+  const task = pg.task = pg.p.render({canvasContext: base.getContext('2d'), viewport: pg.p.getViewport({scale: base.width / pg.w})});
   try { await task.promise; }
   catch (e) { if (e.name !== 'RenderingCancelledException' && g === generation) status('Seite konnte nicht vollständig dargestellt werden: ' + e.message, true); }
 }
@@ -372,6 +377,7 @@ $('name').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('as'
 $('dlg').onclose = () => { const v = $('dlg').returnValue; if (v === 'as' || v === 'download') save(v === 'as'); };
 if (!canPick) { $('dl').hidden = true; $('as').textContent = 'Speichern'; }   // ohne Dialog-API gäbe es zweimal denselben Weg
 main.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, {passive: false});
+addEventListener('resize', () => { if (doc && !busy && devicePixelRatio !== dpr) layout(); });   // Browserzoom oder anderer Monitor
 addEventListener('dragover', e => { e.preventDefault(); main.classList.add('over'); });
 addEventListener('dragleave', () => main.classList.remove('over'));
 addEventListener('drop', e => { e.preventDefault(); main.classList.remove('over'); openFile(e.dataTransfer.files[0]); });
