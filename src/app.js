@@ -73,8 +73,10 @@ function layout(fresh) {
     pg.el.style.width = Math.round(pg.w * zoom * dpr) / dpr + 'px'; pg.el.style.height = Math.round(pg.h * zoom * dpr) / dpr + 'px';
     pagesEl.append(pg.el); seen.observe(pg.el);
   });
-  main.scrollTop = fresh ? 0 : rel * main.scrollHeight;
+  pinned = null; main.scrollTop = fresh ? 0 : rel * main.scrollHeight;
   $('zoomOut').textContent = Math.round(zoom * 100) + ' %';
+  if (fresh) $('pageNo').blur();
+  showPageNo();
 }
 function hide(pg) {
   if (pg.task) pg.task.cancel();
@@ -181,6 +183,28 @@ function remove(pairs) { if (pairs.length) act({type: 'del', items: pairs.map(([
 function act(a) { done.push(a); undone = []; apply(a, false); }
 function undo() { if (busy) return; const a = done.pop(); if (a) { undone.push(a); apply(a, true); } }
 function redo() { if (busy) return; const a = undone.pop(); if (a) { done.push(a); apply(a, false); } }
+
+/* ---------- Seitenzahl ---------- */
+let pinned = null;   // nach einem Sprung gilt die Zielseite, bis gescrollt wird (kurze Seiten am Ende erreichen den oberen Rand nicht)
+function currentPage() {
+  if (pinned && Math.abs(main.scrollTop - pinned.top) < 2) return pinned.n;
+  pinned = null;
+  const mid = main.scrollTop + main.clientHeight / 2;
+  let n = 1; pages.forEach((p, i) => { if (p.el.offsetTop <= mid) n = i + 1; });
+  return n;
+}
+function showPageNo() {
+  if (!pages.length) return;
+  const n = currentPage();
+  if (document.activeElement !== $('pageNo')) $('pageNo').value = n;
+  $('pageCount').textContent = 'von ' + pages.length;
+  $('pageNo').disabled = false; $('prev').disabled = n <= 1; $('next').disabled = n >= pages.length;
+}
+function goPage(n) {
+  if (!pages.length) return;
+  n = Math.max(1, Math.min(pages.length, n)); main.scrollTop = pages[n - 1].el.offsetTop - 16;
+  pinned = {n, top: main.scrollTop}; $('pageNo').value = n; showPageNo();
+}
 
 /* ---------- Seitenleiste ---------- */
 function renderList() {
@@ -364,6 +388,13 @@ $('clear').onclick = () => remove(pages.flatMap(pg => pg.marks.map(m => [pg, m])
 $('side').onclick = () => { const h = $('aside').hidden = !$('aside').hidden; $('side').setAttribute('aria-pressed', !h); };
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 document.addEventListener('fullscreenchange', () => $('full').setAttribute('aria-pressed', !!document.fullscreenElement));
+main.addEventListener('scroll', showPageNo, {passive: true});
+$('prev').onclick = () => goPage(currentPage() - 1); $('next').onclick = () => goPage(currentPage() + 1);
+$('pageNo').onfocus = e => e.target.select(); $('pageNo').onblur = showPageNo;
+$('pageNo').onkeydown = e => {
+  if (e.key === 'Enter') { const n = parseInt(e.target.value, 10); if (n || n === 0) goPage(n); e.target.blur(); }
+  if (e.key === 'Escape') e.target.blur();
+};
 $('save').onclick = openSave;
 $('cancel').onclick = () => $('dlg').close('');
 $('name').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('as').click(); } };

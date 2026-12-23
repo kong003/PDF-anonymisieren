@@ -20,6 +20,7 @@ button:hover:not(:disabled){border-color:var(--acc)}button:disabled{opacity:.45;
 button[aria-pressed=true],.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 label{display:flex;gap:6px;align-items:center}
+#pageNo{font:inherit;color:inherit;background:var(--bar);border:1px solid var(--line);border-radius:6px;width:3.6em;min-height:36px;text-align:center}#pageCount{margin:0 4px;white-space:nowrap}
 output{min-width:3.6em;font-variant-numeric:tabular-nums}
 #status{background:var(--bar);border-top:1px solid var(--line);padding:6px 12px;min-height:34px;color:var(--mut)}
 #status.err{color:#c22;font-weight:600}@media(prefers-color-scheme:dark){#status.err{color:#ff8d8d}}
@@ -57,6 +58,7 @@ dialog .g{flex-wrap:wrap;justify-content:flex-end;margin-top:16px;gap:8px}
   <select id="snap"><option value="0">Aus (freihand)</option><option value="180">Nur horizontal</option><option value="90" selected>Horizontal + vertikal</option><option value="45">Alle 45°</option><option value="15">Alle 15°</option></select></label>
  <label>Strichstärke <input id="width" type="range" min="2" max="60" value="16"><output id="widthOut">16 pt</output></label>
  <div class="g"><button id="undo" disabled title="Strg+Z">Rückgängig</button><button id="redo" disabled title="Strg+Y">Wiederholen</button></div>
+ <div class="g"><button id="prev" aria-label="Vorherige Seite" disabled>‹</button><label>Seite <input id="pageNo" type="text" inputmode="numeric" autocomplete="off" disabled title="Seitenzahl eingeben und Enter drücken"></label><span id="pageCount">von –</span><button id="next" aria-label="Nächste Seite" disabled>›</button></div>
  <div class="g"><button id="zout" aria-label="Verkleinern">−</button><output id="zoomOut">100 %</output><button id="zin" aria-label="Vergrößern">+</button></div>
  <div class="g"><button id="side" aria-pressed="true">Seitenleiste</button><button id="full">Vollbild</button></div>
  <button id="save" class="pri" disabled title="Strg+S">Geschwärzt speichern</button>
@@ -68,7 +70,7 @@ dialog .g{flex-wrap:wrap;justify-content:flex-end;margin-top:16px;gap:8px}
  <div class="top"><h2 id="count">Markierungen</h2><button id="clear" disabled>Alle entfernen</button></div>
  <ul id="list"></ul></aside>
 <main id="main"><div id="drop"><h1>PDF hierher ziehen</h1><p>Die Datei bleibt auf deinem Gerät und wird nirgends hochgeladen.</p><button id="open2" class="pri">PDF auswählen</button></div><div id="pages"></div></main></div>
-<div id="status" role="status">Version 1.2.4</div>
+<div id="status" role="status">Version 1.3.0</div>
 <dialog id="dlg"><form method="dialog"><h2>Geschwärzte PDF speichern</h2>
  <label class="name">Dateiname <input id="name" type="text" autocomplete="off" spellcheck="false"></label>
  <label>Auflösung <select id="dpi"><option value="150">150 dpi (kleine Datei)</option><option value="200">200 dpi</option><option value="300" selected>300 dpi (scharf, empfohlen)</option><option value="400">400 dpi (große Datei)</option></select></label>
@@ -211,8 +213,10 @@ function layout(fresh) {
     pg.el.style.width = Math.round(pg.w * zoom * dpr) / dpr + 'px'; pg.el.style.height = Math.round(pg.h * zoom * dpr) / dpr + 'px';
     pagesEl.append(pg.el); seen.observe(pg.el);
   });
-  main.scrollTop = fresh ? 0 : rel * main.scrollHeight;
+  pinned = null; main.scrollTop = fresh ? 0 : rel * main.scrollHeight;
   $('zoomOut').textContent = Math.round(zoom * 100) + ' %';
+  if (fresh) $('pageNo').blur();
+  showPageNo();
 }
 function hide(pg) {
   if (pg.task) pg.task.cancel();
@@ -319,6 +323,28 @@ function remove(pairs) { if (pairs.length) act({type: 'del', items: pairs.map(([
 function act(a) { done.push(a); undone = []; apply(a, false); }
 function undo() { if (busy) return; const a = done.pop(); if (a) { undone.push(a); apply(a, true); } }
 function redo() { if (busy) return; const a = undone.pop(); if (a) { done.push(a); apply(a, false); } }
+
+/* ---------- Seitenzahl ---------- */
+let pinned = null;   // nach einem Sprung gilt die Zielseite, bis gescrollt wird (kurze Seiten am Ende erreichen den oberen Rand nicht)
+function currentPage() {
+  if (pinned && Math.abs(main.scrollTop - pinned.top) < 2) return pinned.n;
+  pinned = null;
+  const mid = main.scrollTop + main.clientHeight / 2;
+  let n = 1; pages.forEach((p, i) => { if (p.el.offsetTop <= mid) n = i + 1; });
+  return n;
+}
+function showPageNo() {
+  if (!pages.length) return;
+  const n = currentPage();
+  if (document.activeElement !== $('pageNo')) $('pageNo').value = n;
+  $('pageCount').textContent = 'von ' + pages.length;
+  $('pageNo').disabled = false; $('prev').disabled = n <= 1; $('next').disabled = n >= pages.length;
+}
+function goPage(n) {
+  if (!pages.length) return;
+  n = Math.max(1, Math.min(pages.length, n)); main.scrollTop = pages[n - 1].el.offsetTop - 16;
+  pinned = {n, top: main.scrollTop}; $('pageNo').value = n; showPageNo();
+}
 
 /* ---------- Seitenleiste ---------- */
 function renderList() {
@@ -502,6 +528,13 @@ $('clear').onclick = () => remove(pages.flatMap(pg => pg.marks.map(m => [pg, m])
 $('side').onclick = () => { const h = $('aside').hidden = !$('aside').hidden; $('side').setAttribute('aria-pressed', !h); };
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 document.addEventListener('fullscreenchange', () => $('full').setAttribute('aria-pressed', !!document.fullscreenElement));
+main.addEventListener('scroll', showPageNo, {passive: true});
+$('prev').onclick = () => goPage(currentPage() - 1); $('next').onclick = () => goPage(currentPage() + 1);
+$('pageNo').onfocus = e => e.target.select(); $('pageNo').onblur = showPageNo;
+$('pageNo').onkeydown = e => {
+  if (e.key === 'Enter') { const n = parseInt(e.target.value, 10); if (n || n === 0) goPage(n); e.target.blur(); }
+  if (e.key === 'Escape') e.target.blur();
+};
 $('save').onclick = openSave;
 $('cancel').onclick = () => $('dlg').close('');
 $('name').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('as').click(); } };

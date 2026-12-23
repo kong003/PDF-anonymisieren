@@ -20,6 +20,7 @@ button:hover:not(:disabled){border-color:var(--acc)}button:disabled{opacity:.45;
 button[aria-pressed=true],.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 label{display:flex;gap:6px;align-items:center}
+#pageNo{font:inherit;color:inherit;background:var(--bar);border:1px solid var(--line);border-radius:6px;width:3.6em;min-height:36px;text-align:center}#pageCount{margin:0 4px;white-space:nowrap}
 output{min-width:3.6em;font-variant-numeric:tabular-nums}
 #status{background:var(--bar);border-top:1px solid var(--line);padding:6px 12px;min-height:34px;color:var(--mut)}
 #status.err{color:#c22;font-weight:600}@media(prefers-color-scheme:dark){#status.err{color:#ff8d8d}}
@@ -57,6 +58,7 @@ dialog .g{flex-wrap:wrap;justify-content:flex-end;margin-top:16px;gap:8px}
   <select id="snap"><option value="0">Aus (freihand)</option><option value="180">Nur horizontal</option><option value="90" selected>Horizontal + vertikal</option><option value="45">Alle 45°</option><option value="15">Alle 15°</option></select></label>
  <label>Strichstärke <input id="width" type="range" min="2" max="60" value="16"><output id="widthOut">16 pt</output></label>
  <div class="g"><button id="undo" disabled title="Strg+Z">Rückgängig</button><button id="redo" disabled title="Strg+Y">Wiederholen</button></div>
+ <div class="g"><button id="prev" aria-label="Vorherige Seite" disabled>‹</button><label>Seite <input id="pageNo" type="text" inputmode="numeric" autocomplete="off" disabled title="Seitenzahl eingeben und Enter drücken"></label><span id="pageCount">von –</span><button id="next" aria-label="Nächste Seite" disabled>›</button></div>
  <div class="g"><button id="zout" aria-label="Verkleinern">−</button><output id="zoomOut">100 %</output><button id="zin" aria-label="Vergrößern">+</button></div>
  <div class="g"><button id="side" aria-pressed="true">Seitenleiste</button><button id="full">Vollbild</button></div>
  <button id="save" class="pri" disabled title="Strg+S">Geschwärzt speichern</button>

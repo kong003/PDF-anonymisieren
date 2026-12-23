@@ -55,6 +55,18 @@ with sync_playwright() as pw:
     assert pg.evaluate('''async()=>{const u=getComputedStyle(pages[0].ink).cursor.match(/url\\("(.*)"\\) 12 12/)[1],i=new Image();i.src=u;await i.decode();
       const c=document.createElement('canvas');c.width=c.height=25;const x=c.getContext('2d');x.drawImage(i,0,0);const p=(a,b)=>[...x.getImageData(a,b,1,1).data];
       return [i.width,p(12,5),p(11,5)[3],p(5,5)[3]]}''') == [25, [0, 0, 0, 255], 0, 0]
+    # Seitenzahl: Anzeige, Direktsprung, Grenzen, Scrollen, verkleinerte Ansicht
+    no = lambda: (pg.wait_for_timeout(100), pg.input_value('#pageNo'))[1]
+    top = pg.evaluate('main.scrollTop'); assert pg.inner_text('#pageCount') == 'von 3'
+    pg.fill('#pageNo', '3'); pg.press('#pageNo', 'Enter'); assert no() == '3' and pg.is_disabled('#next')
+    b3 = pg.evaluate('pages[2].el.getBoundingClientRect().top-main.getBoundingClientRect().top'); assert abs(b3 - 16) < 2, b3
+    pg.click('#prev'); assert no() == '2'
+    pg.fill('#pageNo', '99'); pg.press('#pageNo', 'Enter'); assert no() == '3'
+    pg.fill('#pageNo', 'abc'); pg.press('#pageNo', 'Enter'); assert no() == '3'
+    pg.evaluate('main.scrollTop=0'); assert no() == '1' and pg.is_disabled('#prev')
+    pg.evaluate('setZoom(.3)')
+    for n in '123': pg.fill('#pageNo', n); pg.press('#pageNo', 'Enter'); assert no() == n
+    pg.evaluate('setZoom(1.5)'); pg.evaluate('t=>main.scrollTop=t', top); pg.wait_for_timeout(600); pg.screenshot(path=str(O/'page.png'))
     # Bloßes Bewegen der Maus zeichnet nichts (keine Vorschau am Zeiger)
     ink = 'pages[0].ink.toDataURL()'; before = pg.evaluate(ink); pg.mouse.move(700, 450); pg.mouse.move(720, 460); assert pg.evaluate(ink) == before
     pg.click('[data-tool=rect]'); drag(0, (400, 350), (450, 400)); assert last()['type'] == 'rect'

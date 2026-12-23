@@ -16,6 +16,7 @@ Schwärzt PDFs im Browser, offline und ohne Installation. Der Bleistift kann in 
 | Alle Treffer eines Wortes schwärzen | Suche in der Seitenleiste, `Strg+F` |
 | Markierungen prüfen | Liste in der Seitenleiste: anklicken springt hin, × entfernt, „Alle entfernen“ |
 | Speichern | `Strg+S`, dann „Speichern unter …“ (Ordner und Name wählen) oder „In Downloads speichern“ |
+| Zu einer Seite springen | Seitenzahl oben eintippen und `Enter`, oder mit ‹ › blättern |
 | Vollbild | Schaltfläche oben |
 | Rückgängig / Wiederholen | `Strg+Z` / `Strg+Y` |
 | Zoom | `Strg` + Mausrad |
