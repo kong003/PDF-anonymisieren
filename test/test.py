@@ -51,6 +51,10 @@ with sync_playwright() as pw:
       const A=(x,y)=>c.getImageData(Math.round(x*k),Math.round(y*k),1,1).data[3];
       return [A(a[0]-h+1,a[1]-h+1),A(a[0]-h+1,a[1]+h-1),A(b[0]+h-1,b[1]+h-1),A(b[0]+h-1,b[1]-h+1),A(a[0]-h-2,a[1])]}''') == [255, 255, 255, 255, 0]
     pg.screenshot(path=str(O/'pen.png'))
+    # Eigener Cursor mit festen Farben: Bild lädt trotz CSP und hat die erwartete Größe
+    assert pg.evaluate('''async()=>{const u=getComputedStyle(pages[0].ink).cursor.match(/url\\("(.*)"\\) 12 12/)[1],i=new Image();i.src=u;await i.decode();
+      const c=document.createElement('canvas');c.width=c.height=25;const x=c.getContext('2d');x.drawImage(i,0,0);const p=(a,b)=>[...x.getImageData(a,b,1,1).data];
+      return [i.width,p(12,5),p(11,5),p(5,5)[3]]}''') == [25, [0, 0, 0, 255], [255, 255, 255, 255], 0]
     # Bloßes Bewegen der Maus zeichnet nichts (keine Vorschau am Zeiger)
     ink = 'pages[0].ink.toDataURL()'; before = pg.evaluate(ink); pg.mouse.move(700, 450); pg.mouse.move(720, 460); assert pg.evaluate(ink) == before
     pg.click('[data-tool=rect]'); drag(0, (400, 350), (450, 400)); assert last()['type'] == 'rect'
