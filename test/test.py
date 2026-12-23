@@ -18,6 +18,10 @@ def raw(p):
         o = r.get_object(n)
         d += str(o).encode() + (o.get_data() if hasattr(o, 'get_data') else b'')
     return d
+c = canvas.Canvas(str(O/'find.pdf'), pagesize=(595, 842)); c.setFont('Times-Roman', 14)
+c.drawString(72, 742, 'WWWWiiii Max Mustermann, geb. Mustermannsen'); c.drawString(72, 700, 'Herr Max Muster-'); c.drawString(72, 684, 'mann wohnt hier')
+c.saveState(); c.translate(400, 300); c.rotate(90); c.drawString(0, 0, 'quer Mustermann quer'); c.restoreState(); c.showPage()
+c.rect(100, 100, 200, 200, fill=1); c.showPage(); c.save()
 with sync_playwright() as pw:
     b = pw.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={'width': 1300, 'height': 900}); pg = ctx.new_page()
     errs, net = [], []
@@ -63,6 +67,18 @@ with sync_playwright() as pw:
     pg.on('dialog', lambda d: d.accept('abc') if d.type == 'prompt' else d.accept())
     pg.set_input_files('#file', str(O/'enc.pdf')); ready("fileName==='enc.pdf'&&!busy"); drag(0, (120, 95), (225, 95))
     p = save('enc_out.pdf', True); assert text(p).strip() == ''; assert 'geschützt' in pg.inner_text('#status')
+    pg.set_input_files('#file', str(O/'find.pdf')); ready("fileName==='find.pdf'&&!busy")
+    def find(q): pg.fill('#q', q); pg.press('#q', 'Enter'); ready('!busy'); return pg.evaluate('pages[0].marks.length'), pg.inner_text('#status')
+    pg.check('#whole'); k, st = find('mustermann'); assert k == 4 and '3 Treffer' in st and '1 Seite hat keinen' in st, (k, st)
+    from reportlab.pdfbase.pdfmetrics import stringWidth as sw
+    m = pg.evaluate('pages[0].marks[0]'); x = 72 + sw('WWWWiiii Max ', 'Times-Roman', 14); assert abs(m['x'] - x) < 1.5 and abs(m['w'] - sw('Mustermann', 'Times-Roman', 14)) < 3, (m, x)
+    assert find('mustermann')[0] == 4          # keine doppelten Balken
+    pg.uncheck('#whole'); assert find('mustermann')[0] == 5; assert 'Kein Treffer' in find('a.b*(')[1]
+    pg.evaluate('main.scrollTop=0'); pg.wait_for_timeout(500); pg.screenshot(path=str(O/'find.png'))
+    assert pg.locator('#list li').count() == 5; pg.locator('#list li button').nth(1).click(); assert pg.locator('#list li').count() == 4
+    pg.click('#clear'); assert pg.locator('#list li').count() == 0; pg.click('#undo'); pg.click('#undo'); assert pg.locator('#list li').count() == 5
+    order = pg.evaluate('pages[0].marks.map(m=>m.x)'); pg.click('#clear'); pg.click('#undo'); assert order == pg.evaluate('pages[0].marks.map(m=>m.x)')
+    p = save('find_out.pdf', True); assert b'ustermann' not in raw(p)
     pg.set_input_files('#file', str(R/'README.md')); pg.wait_for_selector('#status.err')
     print('Meldungen:', errs); assert not net, net; b.close()
 print('OK')

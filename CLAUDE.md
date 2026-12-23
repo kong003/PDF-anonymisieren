@@ -19,7 +19,11 @@ Offline-Tool zum Schwärzen von PDFs. Auslöser: PDF24 bietet für den Bleistift
 - Markierungen liegen in PDF-Punkten der gedrehten Seitenansicht (Skalierung 1), unabhängig vom Zoom.
 - Touch scrollt, gezeichnet wird mit Maus oder Stift.
 
+- Funktionsumfang außer dem Einrasten orientiert sich auf Wunsch des Nutzers an „PDF schwärzen“ von PDF24 (seit 1.1.0: Suche mit „Alle Treffer schwärzen“, Markierungsliste, Vollbild).
+- Suche: Trefferbreiten stammen aus den Zeichenbreiten der eingebetteten Schrift (`fontExtraProperties`), sonst Schätzung per `measureText`. Seiten ohne Text werden ausdrücklich gemeldet, damit Scans nicht als durchsucht gelten.
+- Suchtreffer werden als ein gemeinsamer Verlaufsschritt eingefügt.
+
 ## Bekannte Grenzen
-- Keine Texterkennung, keine Suche nach Begriffen.
+- Keine Texterkennung (OCR): Scans lassen sich nicht durchsuchen.
 - Kennwortgeschützte PDFs lassen sich öffnen, werden aber immer vollständig zu Bildern.
 - Nur in Chromium automatisch getestet.

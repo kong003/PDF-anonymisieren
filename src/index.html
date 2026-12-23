@@ -23,6 +23,15 @@ label{display:flex;gap:6px;align-items:center}
 output{min-width:3.6em;font-variant-numeric:tabular-nums}
 #status{background:var(--bar);border-top:1px solid var(--line);padding:6px 12px;min-height:34px;color:var(--mut)}
 #status.err{color:#c22;font-weight:600}@media(prefers-color-scheme:dark){#status.err{color:#ff8d8d}}
+#wrap{flex:1;display:flex;min-height:0}
+aside{width:270px;flex:none;display:flex;flex-direction:column;background:var(--bar);border-right:1px solid var(--line)}
+aside form,aside .top{padding:12px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+aside h2{font-size:15px;margin:0}aside input[type=text]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+aside .top{grid-template-columns:1fr auto;align-items:center}
+#list{overflow:auto;flex:1;margin:0;padding:6px;list-style:none}
+#list li{display:flex;gap:4px;margin:2px 0}#list li button:first-child{flex:1;min-width:0;text-align:left;border-color:transparent;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list p{color:var(--mut);margin:8px}
+@media(max-width:700px){aside{width:200px}}
 main{flex:1;overflow:auto;padding:16px;position:relative}
 #drop{max-width:520px;margin:12vh auto;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:40px 24px;background:var(--bar)}
 #drop h1{font-size:22px;margin:0 0 8px}#drop p{margin:8px 0 18px;color:var(--mut)}
@@ -48,9 +57,16 @@ dialog .g{justify-content:flex-end;margin-top:16px;gap:8px}
  <label>Strichstärke <input id="width" type="range" min="2" max="60" value="16"><output id="widthOut">16 pt</output></label>
  <div class="g"><button id="undo" disabled title="Strg+Z">Rückgängig</button><button id="redo" disabled title="Strg+Y">Wiederholen</button></div>
  <div class="g"><button id="zout" aria-label="Verkleinern">−</button><output id="zoomOut">100 %</output><button id="zin" aria-label="Vergrößern">+</button></div>
+ <div class="g"><button id="side" aria-pressed="true">Seitenleiste</button><button id="full">Vollbild</button></div>
  <button id="save" class="pri" disabled>Geschwärzt speichern</button>
 </header>
-<main id="main"><div id="drop"><h1>PDF hierher ziehen</h1><p>Die Datei bleibt auf deinem Gerät und wird nirgends hochgeladen.</p><button id="open2" class="pri">PDF auswählen</button></div><div id="pages"></div></main>
+<div id="wrap"><aside id="aside">
+ <form id="find"><h2>Suchen und schwärzen</h2><input id="q" type="text" aria-label="Wort oder Wortfolge" placeholder="Wort oder Wortfolge" autocomplete="off" title="Strg+F">
+  <label><input type="checkbox" id="whole">Nur ganze Wörter</label><label><input type="checkbox" id="case">Groß-/Kleinschreibung beachten</label>
+  <button id="go" class="pri" disabled>Alle Treffer schwärzen</button></form>
+ <div class="top"><h2 id="count">Markierungen</h2><button id="clear" disabled>Alle entfernen</button></div>
+ <ul id="list"></ul></aside>
+<main id="main"><div id="drop"><h1>PDF hierher ziehen</h1><p>Die Datei bleibt auf deinem Gerät und wird nirgends hochgeladen.</p><button id="open2" class="pri">PDF auswählen</button></div><div id="pages"></div></main></div>
 <div id="status" role="status">Version __VERSION__</div>
 <dialog id="dlg"><form method="dialog"><h2>Geschwärzte PDF speichern</h2>
  <label>Auflösung <select id="dpi"><option value="150">150 dpi (kleine Datei)</option><option value="200" selected>200 dpi</option><option value="300">300 dpi (Druck)</option></select></label>

@@ -13,6 +13,9 @@ Schwärzt PDFs im Browser, offline und ohne Installation. Der Bleistift kann in 
 | Bleistift / Rechteck / Entfernen | `B` / `R` / `E` |
 | Einrasten | Auswahl: aus, nur horizontal, horizontal + vertikal, 45°, 15° |
 | Kurz zwischen Einrasten und Freihand wechseln | `Umschalt` halten |
+| Alle Treffer eines Wortes schwärzen | Suche in der Seitenleiste, `Strg+F` |
+| Markierungen prüfen | Liste in der Seitenleiste: anklicken springt hin, × entfernt, „Alle entfernen“ |
+| Vollbild | Schaltfläche oben |
 | Rückgängig / Wiederholen | `Strg+Z` / `Strg+Y` |
 | Zoom | `Strg` + Mausrad |
 
@@ -22,6 +25,8 @@ Schwärzt PDFs im Browser, offline und ohne Installation. Der Bleistift kann in 
 - Danach prüft das Tool, dass die umgewandelten Seiten keine Textebene mehr haben.
 - Optional bleiben Seiten ohne Schwärzung im Original erhalten und durchsuchbar. Sie können versteckte Daten mitnehmen, etwa gemeinsam genutzte Bilder. Für Vertrauliches diese Option auslassen.
 - Die Datei verlässt den Rechner nicht: Eine Content Security Policy sperrt Netzwerkzugriffe.
+
+Die Suche findet nur echten Text. Seiten ohne Textebene (Scans) meldet sie, sie müssen von Hand geschwärzt werden. Trennungen am Zeilenende erkennt sie.
 
 Vor der Weitergabe das Ergebnis selbst durchsehen. Das Tool erkennt nicht, ob eine Stelle vergessen wurde. Auch der Dateiname kann Namen verraten.
 

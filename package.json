@@ -1,1 +1,1 @@
-{"name":"pdf-anonymisieren","version":"1.0.0","private":true,"scripts":{"build":"node build.js"},"dependencies":{"pdfjs-dist":"3.11.174","pdf-lib":"1.17.1"}}
+{"name":"pdf-anonymisieren","version":"1.1.0","private":true,"scripts":{"build":"node build.js"},"dependencies":{"pdfjs-dist":"3.11.174","pdf-lib":"1.17.1"}}

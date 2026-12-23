@@ -10,7 +10,7 @@ class Fonts { async fetch({filename}) { if (!assets.fonts[filename]) throw Error
 class CMaps { async fetch({name}) { if (!assets.cmaps[name]) throw Error('CMap fehlt: ' + name); return {cMapData: unb64(assets.cmaps[name]), compressionType: pdfjsLib.CMapCompressionType.BINARY}; } }
 
 let bytes, doc, port, fileName = '', pages = [], zoom = 1, tool = 'pen', busy = false, dirty = false;
-let done = [], undone = [];       // Verlauf: {type:'add'|'del', page, mark}
+let done = [], undone = [];       // Verlauf: {type:'add'|'del', items:[{pg, mark, at}]}
 let generation = 0;
 
 function status(t, err) { $('status').textContent = t; $('status').classList.toggle('err', !!err); }
@@ -21,7 +21,7 @@ async function loadPdf(data) {
     data: data.slice(), worker: new pdfjsLib.PDFWorker({port: w}),
     isEvalSupported: false,       // Pflicht: schließt CVE-2024-4367 in pdf.js 3.x
     StandardFontDataFactory: Fonts, CMapReaderFactory: CMaps, useWorkerFetch: false,
-    standardFontDataUrl: 'embedded/', cMapUrl: 'embedded/', cMapPacked: true, enableXfa: false,
+    standardFontDataUrl: 'embedded/', cMapUrl: 'embedded/', cMapPacked: true, enableXfa: false, fontExtraProperties: true,   // liefert Zeichenbreiten für die Suche
   });
   task.onPassword = (cb, reason) => {
     const p = prompt(reason === 2 ? 'Falsches Passwort. Bitte erneut eingeben:' : 'Diese PDF ist geschützt. Passwort:');
@@ -47,7 +47,7 @@ async function openFile(f) {
     port = loaded; doc = loaded.doc; bytes = data; pages = list; fileName = f.name;
     done = []; undone = []; dirty = false;
     zoom = Math.min(1.5, Math.max(.4, (main.clientWidth - 40) / pages[0].w));
-    $('drop').hidden = true; layout(true);
+    $('drop').hidden = true; layout(true); renderList();
     status(`${f.name}: ${pages.length} ${pages.length === 1 ? 'Seite' : 'Seiten'}. Umschalt wechselt beim Zeichnen zwischen Einrasten und Freihand.`);
   } catch (e) { status('Die Datei konnte nicht geöffnet werden: ' + e.message, true); }
   busy = false; refresh();
@@ -139,7 +139,7 @@ function bindInk(pg, ink) {
   ink.onpointerdown = e => {
     if (e.button || busy || e.pointerType === 'touch') return;
     e.preventDefault(); const p = pos(e);
-    if (tool === 'erase') { const m = pg.marks.findLast(m => hit(m, p)); if (m) act({type: 'del', pg, mark: m, at: pg.marks.indexOf(m)}); return; }
+    if (tool === 'erase') { const m = pg.marks.findLast(m => hit(m, p)); if (m) remove([[pg, m]]); return; }
     ink.setPointerCapture(e.pointerId); start = end = p; trail = [p];
     cur = tool === 'rect' ? {type: 'rect', x: p[0], y: p[1], w: 0, h: 0} : {type: 'pen', width: +$('width').value, pts: [p]};
     addEventListener('keydown', key); addEventListener('keyup', key);
@@ -151,18 +151,102 @@ function bindInk(pg, ink) {
   ink.onpointerup = e => {
     if (!cur) return; end = pos(e); trail.push(end); update(e.shiftKey);
     const m = cur; stop();
-    if (Math.hypot(end[0] - start[0], end[1] - start[1]) > 1 || m.pts?.length > 4) act({type: 'add', pg, mark: m});
+    if (Math.hypot(end[0] - start[0], end[1] - start[1]) > 1 || m.pts?.length > 4) act({type: 'add', items: [{pg, mark: m}]});
   };
   ink.onpointercancel = stop; ink.onpointerleave = () => { if (!cur) draw(pg); };
 }
 function apply(a, reverse) {
-  if ((a.type === 'add') !== reverse) a.at === undefined ? a.pg.marks.push(a.mark) : a.pg.marks.splice(a.at, 0, a.mark);
-  else a.pg.marks.splice(a.pg.marks.indexOf(a.mark), 1);
-  draw(a.pg); dirty = pages.some(p => p.marks.length); refresh();
+  const add = (a.type === 'add') !== reverse, items = add && a.type === 'del' ? a.items.toReversed() : a.items;
+  for (const it of items) {
+    if (add) it.at === undefined ? it.pg.marks.push(it.mark) : it.pg.marks.splice(it.at, 0, it.mark);
+    else { it.at = it.pg.marks.indexOf(it.mark); it.pg.marks.splice(it.at, 1); if (a.type === 'add') delete it.at; }
+  }
+  new Set(a.items.map(i => i.pg)).forEach(pg => draw(pg));
+  dirty = pages.some(p => p.marks.length); refresh(); renderList();
 }
+function remove(pairs) { if (pairs.length) act({type: 'del', items: pairs.map(([pg, mark]) => ({pg, mark}))}); }
 function act(a) { done.push(a); undone = []; apply(a, false); }
 function undo() { if (busy) return; const a = done.pop(); if (a) { undone.push(a); apply(a, true); } }
 function redo() { if (busy) return; const a = undone.pop(); if (a) { done.push(a); apply(a, false); } }
+
+/* ---------- Seitenleiste ---------- */
+function renderList() {
+  const ul = $('list'), n = pages.reduce((s, p) => s + p.marks.length, 0);
+  $('count').textContent = n ? `Markierungen (${n})` : 'Markierungen'; $('clear').disabled = busy || !n;
+  ul.textContent = '';
+  if (!n) { const p = document.createElement('p'); p.textContent = 'Noch nichts geschwärzt.'; ul.append(p); return; }
+  pages.forEach((pg, i) => pg.marks.forEach(m => {
+    const li = document.createElement('li'), go = document.createElement('button'), x = document.createElement('button');
+    const name = m.label ? `„${m.label}“` : m.type === 'rect' ? 'Rechteck' : m.straight ? 'Gerader Strich' : 'Freihand';
+    go.textContent = `S. ${i + 1}: ${name}`; go.title = name; x.textContent = '×'; x.setAttribute('aria-label', `${name} auf Seite ${i + 1} entfernen`);
+    go.onclick = () => { const y = m.type === 'rect' ? m.y : m.pts[0][1]; main.scrollTop = pg.el.offsetTop + y * zoom - main.clientHeight / 2; };
+    x.onclick = () => { if (!busy) remove([[pg, m]]); };
+    li.append(go, x); ul.append(li);
+  }));
+}
+
+/* ---------- Suche ---------- */
+// Breite jedes Zeichens laut eingebetteter Schrift, sonst geschätzt. Nur das Verhältnis zählt.
+const measure = document.createElement('canvas').getContext('2d');
+function charWidths(str, font, family) {
+  const known = new Map(), map = font?.toUnicode?._map;
+  if (map && font.widths) for (const code in map) { const u = map[code], w = font.widths[code] ?? font.defaultWidth; if (typeof u === 'string' && w > 0) known.set(u.normalize('NFKC'), w); }
+  measure.font = '1000px ' + (family || 'sans-serif');
+  return Array.from({length: str.length}, (_, i) => known.get(str[i]) ?? measure.measureText(str[i]).width);
+}
+function searchRegex(q, whole, exact) {
+  const body = q.trim().split(/\s+/).map(w => [...w].map(c => c.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&')).join('(?:[-\u00ad\u2010]\\n)?')).join('\\s+');
+  return new RegExp(whole ? `(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])` : body, exact ? 'gu' : 'giu');
+}
+async function findMarks(pg, re, label) {
+  const tc = await pg.p.getTextContent(), chars = [];
+  let text = '';
+  tc.items.forEach((it, n) => { for (let i = 0; i < it.str.length; i++) { text += it.str[i]; chars.push([n, i]); } if (it.hasEOL) { text += '\n'; chars.push(null); } });
+  const hits = [...text.matchAll(re)].filter(m => m[0]);
+  if (!hits.length) return {hits: 0, marks: [], text: !!text.trim()};
+  await pg.p.getOperatorList();               // lädt die Schriften mit ihren Zeichenbreiten
+  const v = pg.p.getViewport({scale: 1}), marks = [];
+  for (const h of hits) {
+    const spans = new Map();
+    for (let i = h.index; i < h.index + h[0].length; i++) if (chars[i]) { const [n, o] = chars[i], s = spans.get(n); s ? s[1] = o : spans.set(n, [o, o]); }
+    let prev = null;
+    for (const [n, [from, to]] of spans) {
+      const it = tc.items[n]; if (!it.str.slice(from, to + 1).trim()) continue;
+      const [a, b, c, d, e, f] = it.transform, lu = Math.hypot(a, b) || 1, lv = Math.hypot(c, d) || 1, size = lv;
+      const style = tc.styles[it.fontName] || {};
+      let font = null; try { if (pg.p.commonObjs.has(it.fontName)) font = pg.p.commonObjs.get(it.fontName); } catch {}
+      let x0 = 0, x1 = it.width;
+      if (!style.vertical) {
+        const w = charWidths(it.str, font, style.fontFamily), all = w.reduce((s, x) => s + x, 0) || 1, at = k => w.slice(0, k).reduce((s, x) => s + x, 0) / all * it.width;
+        x0 = at(from) - size * .06; x1 = at(to + 1) + size * .06;
+      }
+      const lo = style.vertical ? -it.height : -size * .27, hi = style.vertical ? 0 : size * .95;
+      const P = (x, y) => v.convertToViewportPoint(e + a / lu * x + c / lv * y, f + b / lu * x + d / lv * y);
+      const q = [P(x0, lo), P(x1, lo), P(x0, hi), P(x1, hi)], xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+      const r = {type: 'rect', label, x: Math.min(...xs), y: Math.min(...ys)}; r.w = Math.max(...xs) - r.x; r.h = Math.max(...ys) - r.y;
+      if (prev && Math.abs(prev.y - r.y) < 1 && Math.abs(prev.h - r.h) < 1 && r.x - prev.x - prev.w < size && r.x >= prev.x) prev.w = r.x + r.w - prev.x;
+      else marks.push(prev = r);
+    }
+  }
+  return {hits: hits.length, marks, text: true};
+}
+async function searchAll() {
+  const q = $('q').value.trim(); if (busy || !doc || !q) return;
+  busy = true; refresh();
+  const items = []; let hits = 0, scans = 0;
+  try {
+    const re = searchRegex(q, $('whole').checked, $('case').checked);
+    for (let i = 0; i < pages.length; i++) {
+      status(`Durchsuche Seite ${i + 1} von ${pages.length} …`);
+      const pg = pages[i], r = await findMarks(pg, re, q); hits += r.hits; if (!r.text) scans++;
+      r.marks.forEach(mark => { if (!pg.marks.some(o => o.type === 'rect' && o.x <= mark.x + .1 && o.y <= mark.y + .1 && o.x + o.w >= mark.x + mark.w - .1 && o.y + o.h >= mark.y + mark.h - .1)) items.push({pg, mark}); });
+    }
+    busy = false; if (items.length) act({type: 'add', items});
+    const miss = scans ? ` Achtung: ${scans} ${scans === 1 ? 'Seite hat' : 'Seiten haben'} keinen lesbaren Text (z. B. Scan) und ${scans === 1 ? 'wurde' : 'wurden'} nicht durchsucht.` : '';
+    status((hits ? `${hits} Treffer für „${q}“ geschwärzt. Bitte in der Liste prüfen.` : `Kein Treffer für „${q}“.`) + miss, !!scans);
+  } catch (e) { status('Suche fehlgeschlagen: ' + e.message, true); }
+  busy = false; refresh(); renderList();
+}
 
 /* ---------- Speichern ---------- */
 async function rasterPage(pg, dpi) {
@@ -229,6 +313,7 @@ async function save() {
 function refresh() {
   $('save').disabled = busy || !pages.some(p => p.marks.length); $('undo').disabled = busy || !done.length; $('redo').disabled = busy || !undone.length;
   $('open').disabled = $('open2').disabled = $('zin').disabled = $('zout').disabled = busy;
+  $('go').disabled = busy || !doc; $('clear').disabled = busy || !pages.some(p => p.marks.length);
 }
 function setTool(t) { tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); main.classList.toggle('erase', t === 'erase'); }
 function setZoom(z) { if (busy || !doc) return; zoom = Math.max(.3, Math.min(4, z)); layout(); }
@@ -238,6 +323,11 @@ $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 $('width').oninput = e => $('widthOut').textContent = e.target.value + ' pt';
 $('snap').onchange = e => { activeSnap(false); e.target.blur(); };
 $('undo').onclick = undo; $('redo').onclick = redo; $('zin').onclick = () => setZoom(zoom * 1.25); $('zout').onclick = () => setZoom(zoom / 1.25);
+$('find').onsubmit = e => { e.preventDefault(); searchAll(); };
+$('clear').onclick = () => remove(pages.flatMap(pg => pg.marks.map(m => [pg, m])));
+$('side').onclick = () => { const h = $('aside').hidden = !$('aside').hidden; $('side').setAttribute('aria-pressed', !h); };
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener('fullscreenchange', () => $('full').setAttribute('aria-pressed', !!document.fullscreenElement));
 $('save').onclick = () => { $('dlg').returnValue = ''; $('dlg').showModal(); };
 $('dlg').onclose = () => { if ($('dlg').returnValue === 'ok') save(); };
 main.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, {passive: false});
@@ -248,6 +338,9 @@ addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 addEventListener('keydown', e => {
   if ($('dlg').open || e.target.tagName === 'SELECT') return;
   const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'f') { e.preventDefault(); if ($('aside').hidden) $('side').click(); $('q').select(); return; }
+  if (e.target.type === 'text') return;
   if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (k === 'y') { e.preventDefault(); redo(); } return; }
   if (k === 'b') setTool('pen'); if (k === 'r') setTool('rect'); if (k === 'e') setTool('erase');
 });
+renderList();
