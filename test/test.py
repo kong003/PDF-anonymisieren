@@ -51,6 +51,8 @@ with sync_playwright() as pw:
       const A=(x,y)=>c.getImageData(Math.round(x*k),Math.round(y*k),1,1).data[3];
       return [A(a[0]-h+1,a[1]-h+1),A(a[0]-h+1,a[1]+h-1),A(b[0]+h-1,b[1]+h-1),A(b[0]+h-1,b[1]-h+1),A(a[0]-h-2,a[1])]}''') == [255, 255, 255, 255, 0]
     pg.screenshot(path=str(O/'pen.png'))
+    # Bloßes Bewegen der Maus zeichnet nichts (keine Vorschau am Zeiger)
+    ink = 'pages[0].ink.toDataURL()'; before = pg.evaluate(ink); pg.mouse.move(700, 450); pg.mouse.move(720, 460); assert pg.evaluate(ink) == before
     pg.click('[data-tool=rect]'); drag(0, (400, 350), (450, 400)); assert last()['type'] == 'rect'
     n = lambda: pg.evaluate('pages[0].marks.length'); assert n() == 6
     pg.click('[data-tool=erase]'); drag(0, (420, 370), (420, 370)); assert n() == 5

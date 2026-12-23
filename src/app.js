@@ -113,18 +113,11 @@ function paint(ctx, m) {
   ctx.lineWidth = m.width; ctx.lineCap = 'butt';
   ctx.beginPath(); m.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
 }
-function draw(pg, extra, cursor) {
+function draw(pg, extra) {
   if (!pg.ink) return;
   const c = pg.ink.getContext('2d');
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, pg.ink.width, pg.ink.height); c.setTransform(pg.k, 0, 0, pg.k, 0, 0);
   pg.marks.forEach(m => paint(c, m)); if (extra) paint(c, extra);
-  if (cursor && tool === 'pen') {   // Vorschau der Strichhöhe am Zeiger
-    const w = +$('width').value; c.lineWidth = 1 / zoom; c.strokeStyle = '#d00';
-    c.beginPath();
-    if (+$('snap').value) { c.moveTo(cursor[0], cursor[1] - w / 2); c.lineTo(cursor[0], cursor[1] + w / 2); }   // Strich beginnt genau hier
-    else c.rect(cursor[0] - w / 2, cursor[1] - w / 2, w, w);
-    c.stroke();
-  }
 }
 
 /* ---------- Zeichnen ---------- */
@@ -165,7 +158,7 @@ function bindInk(pg, ink) {
     addEventListener('keydown', key); addEventListener('keyup', key);
   };
   ink.onpointermove = e => {
-    if (!cur) { draw(pg, null, pos(e)); return; }
+    if (!cur) return;
     end = pos(e); (e.getCoalescedEvents?.() || [e]).forEach(x => trail.push(pos(x))); update(e.shiftKey);
   };
   ink.onpointerup = e => {
@@ -173,7 +166,7 @@ function bindInk(pg, ink) {
     const m = cur; stop();
     if (Math.hypot(end[0] - start[0], end[1] - start[1]) > 1 || m.pts?.length > 4) act({type: 'add', items: [{pg, mark: m}]});
   };
-  ink.onpointercancel = stop; ink.onpointerleave = () => { if (!cur) draw(pg); };
+  ink.onpointercancel = stop;
 }
 function apply(a, reverse) {
   const add = (a.type === 'add') !== reverse, items = add && a.type === 'del' ? a.items.toReversed() : a.items;
