@@ -1,1 +1,34 @@
-# PDF-anonymisieren
+# PDF anonymisieren
+
+Schwärzt PDFs im Browser, offline und ohne Installation. Der Bleistift kann in festen Winkeln einrasten, zum Beispiel horizontal.
+
+## Benutzen
+
+1. [`index.html`](index.html) herunterladen (auf der Dateiseite „Download raw file“).
+2. Per Doppelklick in einem aktuellen Browser öffnen.
+3. PDF hineinziehen, schwärzen, **Geschwärzt speichern**. Das Original bleibt unverändert.
+
+| Funktion | Bedienung |
+|---|---|
+| Bleistift / Rechteck / Entfernen | `B` / `R` / `E` |
+| Einrasten | Auswahl: aus, nur horizontal, horizontal + vertikal, 45°, 15° |
+| Kurz zwischen Einrasten und Freihand wechseln | `Umschalt` halten |
+| Rückgängig / Wiederholen | `Strg+Z` / `Strg+Y` |
+| Zoom | `Strg` + Mausrad |
+
+## Was beim Schwärzen passiert
+
+- Jede Seite wird als Bild neu gespeichert, die Balken sind Teil des Bildes. Text, Metadaten, Lesezeichen und Anhänge des Originals entfallen.
+- Danach prüft das Tool, dass die umgewandelten Seiten keine Textebene mehr haben.
+- Optional bleiben Seiten ohne Schwärzung im Original erhalten und durchsuchbar. Sie können versteckte Daten mitnehmen, etwa gemeinsam genutzte Bilder. Für Vertrauliches diese Option auslassen.
+- Die Datei verlässt den Rechner nicht: Eine Content Security Policy sperrt Netzwerkzugriffe.
+
+Vor der Weitergabe das Ergebnis selbst durchsehen. Das Tool erkennt nicht, ob eine Stelle vergessen wurde. Auch der Dateiname kann Namen verraten.
+
+## Entwickeln
+
+```
+npm ci
+npm run build          # erzeugt index.html aus src/
+python3 test/test.py   # End-to-End-Test
+```

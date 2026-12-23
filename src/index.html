@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; font-src blob: data:; connect-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF anonymisieren</title>
+<!-- Enthält pdf.js (Apache-2.0, Mozilla) und pdf-lib (MIT, Andrew Dillon). Siehe THIRD_PARTY.md -->
+<style>
+:root{color-scheme:light dark;--bg:#e4e6e9;--bar:#fff;--fg:#1b1e23;--mut:#5a626d;--line:#c9ced5;--acc:#1257b8;--accfg:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#202328;--bar:#2b2f36;--fg:#eef0f3;--mut:#aab1bc;--line:#474d57;--acc:#7db0ff;--accfg:#10151d}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,"Segoe UI",sans-serif}
+header{background:var(--bar);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.g{display:flex;gap:4px;align-items:center}
+button,select{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 11px;min-height:36px;cursor:pointer}
+select{background:var(--bar)}
+button:hover:not(:disabled){border-color:var(--acc)}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+label{display:flex;gap:6px;align-items:center}
+output{min-width:3.6em;font-variant-numeric:tabular-nums}
+#status{background:var(--bar);border-top:1px solid var(--line);padding:6px 12px;min-height:34px;color:var(--mut)}
+#status.err{color:#c22;font-weight:600}@media(prefers-color-scheme:dark){#status.err{color:#ff8d8d}}
+main{flex:1;overflow:auto;padding:16px;position:relative}
+#drop{max-width:520px;margin:12vh auto;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:40px 24px;background:var(--bar)}
+#drop h1{font-size:22px;margin:0 0 8px}#drop p{margin:8px 0 18px;color:var(--mut)}
+main.over #drop{border-color:var(--acc)}
+.page{position:relative;margin:0 auto 16px;background:#fff;box-shadow:0 1px 5px #0005}
+.page canvas{position:absolute;inset:0;width:100%;height:100%}
+.ink{cursor:crosshair;touch-action:pan-x pan-y}.erase .ink{cursor:pointer}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--bar);color:var(--fg);max-width:480px;padding:20px}
+dialog h2{margin:0 0 12px;font-size:18px}dialog label{align-items:flex-start;margin:10px 0}dialog small{display:block;color:var(--mut)}
+dialog .g{justify-content:flex-end;margin-top:16px;gap:8px}
+</style>
+</head>
+<body>
+<header>
+ <div class="g"><button id="open">PDF öffnen</button><input id="file" type="file" accept=".pdf,application/pdf" hidden></div>
+ <div class="g" role="group" aria-label="Werkzeug">
+  <button data-tool="pen" aria-pressed="true" title="Taste B">Bleistift</button>
+  <button data-tool="rect" aria-pressed="false" title="Taste R">Rechteck</button>
+  <button data-tool="erase" aria-pressed="false" title="Taste E: Markierung anklicken">Entfernen</button>
+ </div>
+ <label title="Umschalt gedrückt halten wechselt vorübergehend zwischen Einrasten und Freihand">Einrasten
+  <select id="snap"><option value="0">Aus (freihand)</option><option value="180">Nur horizontal</option><option value="90" selected>Horizontal + vertikal</option><option value="45">Alle 45°</option><option value="15">Alle 15°</option></select></label>
+ <label>Strichstärke <input id="width" type="range" min="2" max="60" value="16"><output id="widthOut">16 pt</output></label>
+ <div class="g"><button id="undo" disabled title="Strg+Z">Rückgängig</button><button id="redo" disabled title="Strg+Y">Wiederholen</button></div>
+ <div class="g"><button id="zout" aria-label="Verkleinern">−</button><output id="zoomOut">100 %</output><button id="zin" aria-label="Vergrößern">+</button></div>
+ <button id="save" class="pri" disabled>Geschwärzt speichern</button>
+</header>
+<main id="main"><div id="drop"><h1>PDF hierher ziehen</h1><p>Die Datei bleibt auf deinem Gerät und wird nirgends hochgeladen.</p><button id="open2" class="pri">PDF auswählen</button></div><div id="pages"></div></main>
+<div id="status" role="status">Version __VERSION__</div>
+<dialog id="dlg"><form method="dialog"><h2>Geschwärzte PDF speichern</h2>
+ <label>Auflösung <select id="dpi"><option value="150">150 dpi (kleine Datei)</option><option value="200" selected>200 dpi</option><option value="300">300 dpi (Druck)</option></select></label>
+ <label><input type="checkbox" id="keep"><span>Text auf Seiten ohne Schwärzung erhalten<small>Ohne Haken wird jede Seite zum Bild. Das ist am sichersten. Mit Haken bleiben unberührte Seiten durchsuchbar, sie können aber versteckte Daten aus dem Original mitnehmen.</small></span></label>
+ <div class="g"><button value="no">Abbrechen</button><button value="ok" class="pri">Speichern</button></div></form></dialog>
+<script type="text/plain" id="w">__WORKER__</script>
+<script type="application/json" id="assets">__ASSETS__</script>
+<script>__PDFJS__</script>
+<script>__PDFLIB__</script>
+<script>__APP__</script>
+</body></html>
